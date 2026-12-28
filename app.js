@@ -11,12 +11,13 @@ const A3_HEIGHT = 2480;
 const COMPOSER_PREVIEW_MAX_WIDTH = 1600;
 const COMPOSER_PREVIEW_MAX_HEIGHT = 3000;
 const ALBUM_PREVIEW_WIDTH = 1400;
+const ALBUM_THUMBNAIL_SIZE = 360;
 const CUSTOM_FONT_DB_NAME = 'miximage-fonts';
 const CUSTOM_FONT_STORE_NAME = 'fonts';
 const CUSTOM_FONT_MAX_SIZE = 20 * 1024 * 1024;
 const albumState = {
   items: [], draggedId: null, output: null, notice: '', activePage: 0, pageCopy: [], layoutVariants: [],
-  backgroundMode: 'auto', backgroundColor: '#ffffff', pageSizeOverrides: [], imagePositions: [], textPositions: [], textStyles: [], textBoxes: [], textTarget: 'title', hitRegions: [], textRegions: [],
+  backgroundMode: 'auto', backgroundColor: '#ffffff', pageSizeOverrides: [], imagePositions: [], textPositions: [], textStyles: [], textBoxes: [], textTarget: 'title', hitRegions: [],
   selectedItemId: null, selectedTextBoxId: null, canvasDrag: null, freeform: true, previewBackgroundCache: null, backgroundColorCache: new Map(),
 };
 let albumComposeFrame = 0;
@@ -364,7 +365,7 @@ function addAlbumFiles(fileList) {
   const addedItems = files.map((file) => ({
       id: crypto.randomUUID(),
       file,
-      url: URL.createObjectURL(file),
+      thumbnailUrl: null,
       image: null,
       width: 0,
       height: 0,
@@ -374,36 +375,61 @@ function addAlbumFiles(fileList) {
     }));
   albumState.items.push(...addedItems);
   renderAlbumQueue();
-  Promise.all(addedItems.map(loadAlbumImage)).then(() => {
+  loadAlbumImages(addedItems).then(() => {
     renderAlbumQueue();
     composeAlbum();
   });
   els.albumFileInput.value = '';
 }
 
-function loadAlbumImage(item) {
-  return new Promise((resolve) => {
-    const image = new Image();
-    image.onload = () => {
-      item.image = image;
-      item.width = image.naturalWidth;
-      item.height = image.naturalHeight;
-      resolve(item);
-    };
-    image.onerror = () => {
+async function readAlbumOriginal(file) {
+  const url = URL.createObjectURL(file);
+  const image = new Image();
+  try {
+    image.src = url;
+    await image.decode();
+    return image;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+async function loadAlbumImages(items) {
+  for (const item of items) {
+    if (!albumState.items.includes(item)) continue;
+    try {
+      const original = await readAlbumOriginal(item.file);
+      if (!albumState.items.includes(item)) continue;
+      item.width = original.naturalWidth;
+      item.height = original.naturalHeight;
+      const scale = Math.min(1, ALBUM_PREVIEW_WIDTH / Math.max(item.width, item.height));
+      const preview = document.createElement('canvas');
+      preview.width = Math.max(1, Math.round(item.width * scale));
+      preview.height = Math.max(1, Math.round(item.height * scale));
+      const context = preview.getContext('2d');
+      context.imageSmoothingQuality = 'high';
+      context.drawImage(original, 0, 0, preview.width, preview.height);
+      item.image = preview;
+      const thumbnail = document.createElement('canvas');
+      const thumbScale = Math.min(1, ALBUM_THUMBNAIL_SIZE / Math.max(preview.width, preview.height));
+      thumbnail.width = Math.max(1, Math.round(preview.width * thumbScale));
+      thumbnail.height = Math.max(1, Math.round(preview.height * thumbScale));
+      thumbnail.getContext('2d').drawImage(preview, 0, 0, thumbnail.width, thumbnail.height);
+      const blob = await new Promise((resolve) => thumbnail.toBlob(resolve, 'image/webp', 0.85));
+      if (blob && albumState.items.includes(item)) item.thumbnailUrl = URL.createObjectURL(blob);
+    } catch {
+      if (!albumState.items.includes(item)) continue;
       item.error = true;
       albumState.notice = `无法读取 ${item.file.name}`;
-      resolve(item);
-    };
-    image.src = item.url;
-  });
+    }
+  }
 }
 
 function removeAlbumItem(id) {
   const index = albumState.items.findIndex((item) => item.id === id);
   if (index < 0) return;
   saveActiveAlbumCopy();
-  URL.revokeObjectURL(albumState.items[index].url);
+  URL.revokeObjectURL(albumState.items[index].thumbnailUrl);
   albumState.items.splice(index, 1);
   albumState.notice = '';
   if (albumState.selectedItemId === id) albumState.selectedItemId = null;
@@ -415,7 +441,7 @@ function removeAlbumItem(id) {
 }
 
 function clearAlbum() {
-  albumState.items.forEach((item) => URL.revokeObjectURL(item.url));
+  albumState.items.forEach((item) => URL.revokeObjectURL(item.thumbnailUrl));
   albumState.items = [];
   albumState.output = null;
   albumState.notice = '';
@@ -432,7 +458,6 @@ function clearAlbum() {
   albumState.selectedTextBoxId = null;
   albumState.canvasDrag = null;
   albumState.hitRegions = [];
-  albumState.textRegions = [];
   albumState.previewBackgroundCache = null;
   albumState.backgroundColorCache.clear();
   loadActiveAlbumCopy();
@@ -580,6 +605,7 @@ function syncAlbumCanvasEditors() {
     const italicButton = wrapper.querySelector('.album-inline-italic');
     const sizeInput = wrapper.querySelector('.album-inline-font-size');
     wrapper.classList.toggle('is-empty', !box.text.trim());
+    wrapper.classList.toggle('is-selected', box.id === albumState.selectedTextBoxId);
     editor.dataset.textId = box.id;
     editor.dataset.placeholder = box.type === 'title' ? '点击输入标题' : box.type === 'copy' ? '点击输入正文' : '点击输入文字';
     editor.setAttribute('aria-label', box.type === 'title' ? '直接编辑标题' : box.type === 'copy' ? '直接编辑正文' : '直接编辑文字');
@@ -621,7 +647,7 @@ function setActiveAlbumPage(index) {
 
 function getAlbumBackground(items) {
   if (albumState.backgroundMode === 'manual') return albumState.backgroundColor;
-  if (!items.length) return '#ffffff';
+  if (!items.length || items.some((item) => !item.image)) return '#ffffff';
   const cacheKey = items.map((item) => item.id).join('|');
   if (!albumState.backgroundColorCache.has(cacheKey)) albumState.backgroundColorCache.set(cacheKey, getThemeColor(items));
   return albumState.backgroundColorCache.get(cacheKey);
@@ -934,7 +960,7 @@ function renderAlbumQueue() {
       const label = position ? `P${position.pageIndex + 1} · ${position.itemIndex ? `图 ${position.itemIndex + 1}` : '主图'}` : '待成页';
     return `
       <div class="album-photo${item.error ? ' has-error' : ''}" draggable="true" data-album-id="${item.id}">
-        ${item.image ? `<img src="${item.url}" alt="" />` : '<span class="album-loading">读取中</span>'}
+        ${item.thumbnailUrl ? `<img src="${item.thumbnailUrl}" alt="" />` : '<span class="album-loading">读取中</span>'}
         <span class="album-photo-label">${label}</span>
         <button class="album-remove-button" type="button" data-album-remove="${item.id}" aria-label="移除第 ${index + 1} 张照片">×</button>
       </div>`;
@@ -971,14 +997,15 @@ function drawRoundedRectPath(context, x, y, width, height, radius) {
   context.closePath();
 }
 
-function drawImageCover(context, image, x, y, width, height, transform = {}, style = {}) {
+function drawImageCover(context, item, x, y, width, height) {
+  const { image, transform, style } = item;
   context.imageSmoothingEnabled = true;
   context.imageSmoothingQuality = context.canvas === els.albumCanvas ? 'medium' : 'high';
   const innerX = x;
   const innerY = y;
   const innerWidth = width;
   const innerHeight = height;
-  const scale = Math.max(innerWidth / image.naturalWidth, innerHeight / image.naturalHeight) * (transform.scale || 1);
+  const scale = Math.max(innerWidth / item.width, innerHeight / item.height) * (transform.scale || 1);
   const rotation = (transform.rotation || 0) * Math.PI / 180;
 
   context.save();
@@ -986,7 +1013,7 @@ function drawImageCover(context, image, x, y, width, height, transform = {}, sty
   context.clip();
   context.translate(innerX + innerWidth / 2, innerY + innerHeight / 2);
   context.rotate(rotation);
-  context.drawImage(image, -image.naturalWidth * scale / 2, -image.naturalHeight * scale / 2, image.naturalWidth * scale, image.naturalHeight * scale);
+  context.drawImage(image, -item.width * scale / 2, -item.height * scale / 2, item.width * scale, item.height * scale);
   context.restore();
   if (style.borderVisible) {
     context.save();
@@ -999,7 +1026,7 @@ function drawImageCover(context, image, x, y, width, height, transform = {}, sty
 }
 
 function drawAlbumItem(context, item, x, y, width, height, hitRegions) {
-  drawImageCover(context, item.image, x, y, width, height, item.transform, item.style);
+  drawImageCover(context, item, x, y, width, height);
   if (hitRegions) {
     hitRegions.push({ itemId: item.id, x, y, width, height });
     if (albumState.selectedItemId === item.id) {
@@ -1099,9 +1126,9 @@ function drawAlbumBackground(context, image, background) {
       const cacheContext = cacheCanvas.getContext('2d');
       const previewWidth = cacheCanvas.width;
       const previewHeight = cacheCanvas.height;
-      const scale = Math.max(previewWidth / source.naturalWidth, previewHeight / source.naturalHeight);
-      const drawWidth = source.naturalWidth * scale;
-      const drawHeight = source.naturalHeight * scale;
+      const scale = Math.max(previewWidth / image.width, previewHeight / image.height);
+      const drawWidth = image.width * scale;
+      const drawHeight = image.height * scale;
       cacheContext.fillStyle = background;
       cacheContext.fillRect(0, 0, previewWidth, previewHeight);
       cacheContext.save();
@@ -1167,7 +1194,6 @@ function renderAlbumPage(page, pageIndex, canvas) {
   const hitRegions = canvas === els.albumCanvas ? [] : null;
   if (hitRegions) {
     albumState.hitRegions = hitRegions;
-    albumState.textRegions = [];
   }
 
   drawAlbumBackground(context, ready[0], getAlbumBackground(ready));
@@ -1261,6 +1287,7 @@ function renderAlbumPage(page, pageIndex, canvas) {
     }
   }
 
+  if (isPreview) return layoutName;
   const textBoxes = getAlbumTextBoxes(pageIndex);
   textBoxes.forEach((box) => {
     const text = box.text.trim();
@@ -1269,8 +1296,7 @@ function renderAlbumPage(page, pageIndex, canvas) {
     const maxLines = box.type === 'copy' ? 4 : 3;
     context.fillStyle = box.color;
     context.font = `${box.fontStyle} ${box.fontWeight} ${box.fontSize}px ${box.fontFamily}`;
-    if (!isPreview) drawWrappedText(context, text, box.x, box.y, box.width, lineHeight, maxLines);
-    if (hitRegions) albumState.textRegions.push({ type: 'text', textBoxId: box.id, x: box.x, y: box.y - lineHeight, width: box.width, height: lineHeight * (maxLines + 1) });
+    drawWrappedText(context, text, box.x, box.y, box.width, lineHeight, maxLines);
   });
 
   return layoutName;
@@ -1288,7 +1314,7 @@ function composeAlbum() {
   els.albumPreviousPage.disabled = !pages.length || albumState.activePage === 0;
   els.albumNextPage.disabled = !pages.length || albumState.activePage === pages.length - 1;
   els.albumExportNote.textContent = pages.length > 1 ? `${pages.length} 页 A3 PNG · 打包 ZIP` : 'A3 PNG · 3508 × 2480 px';
-  els.albumDownloadButton.disabled = !allReady;
+  els.albumDownloadButton.disabled = !allReady || albumState.exporting;
   updateAlbumBackgroundControls(getAlbumBackground(page?.items || []));
   updateAlbumSelectionControls();
   updateAlbumTextControls();
@@ -1359,13 +1385,8 @@ function snapAlbumImagePosition(position, siblings = []) {
 function handleAlbumCanvasPointerDown(event) {
   if (!albumState.output) return;
   const point = getAlbumCanvasPoint(event);
-  const textRegion = [...albumState.textRegions].reverse().find((region) => isPointInAlbumRegion(point, region));
   const imageRegion = [...albumState.hitRegions].reverse().find((region) => isPointInAlbumRegion(point, region));
-  if (textRegion) {
-    albumState.selectedItemId = null;
-    albumState.selectedTextBoxId = textRegion.textBoxId;
-    albumState.canvasDrag = { type: 'text', textBoxId: textRegion.textBoxId, pointerId: event.pointerId, lastX: point.x, lastY: point.y };
-  } else if (imageRegion) {
+  if (imageRegion) {
     albumState.selectedItemId = imageRegion.itemId;
     albumState.selectedTextBoxId = null;
     const resizeHandle = getResizeHandle(point, imageRegion);
@@ -1435,16 +1456,22 @@ function handleAlbumCanvasPointerMove(event) {
   }
   const textBox = getAlbumTextBox(drag.textBoxId);
   if (!textBox) return;
-  textBox.x = clamp(textBox.x + deltaX, 20, A3_WIDTH - 120);
-  textBox.y = clamp(textBox.y + deltaY, 60, A3_HEIGHT - 30);
+  moveAlbumTextBox(textBox, deltaX, deltaY);
+  drag.lastX = point.x;
+  drag.lastY = point.y;
+  event.preventDefault();
+}
+
+function moveAlbumTextBox(textBox, dx, dy) {
+  const wrapper = els.albumCanvasEditor.querySelector(`[data-text-id="${textBox.id}"]`);
+  const { width, height } = getAlbumTextBounds(wrapper);
+  textBox.x = clamp(textBox.x + dx, 0, Math.max(0, A3_WIDTH - width));
+  textBox.y = clamp(textBox.y + dy, Math.min(height, A3_HEIGHT), A3_HEIGHT);
   if (textBox.type === 'title' || textBox.type === 'copy') {
     const positions = getAlbumTextPosition(albumState.activePage);
     positions[textBox.type] = { x: textBox.x, y: textBox.y };
   }
-  drag.lastX = point.x;
-  drag.lastY = point.y;
-  scheduleComposeAlbum();
-  event.preventDefault();
+  syncAlbumCanvasEditors();
 }
 
 function handleAlbumCanvasPointerUp(event) {
@@ -1456,7 +1483,6 @@ function handleAlbumCanvasPointerUp(event) {
 }
 
 function handleAlbumTextPointerDown(event) {
-  if (event.target.closest('.album-inline-toolbar') || event.target.closest('.album-inline-font-size')) return;
   const wrapper = event.target.closest('.album-inline-text');
   if (!wrapper) return;
   const textBoxId = wrapper.dataset.textId;
@@ -1465,7 +1491,15 @@ function handleAlbumTextPointerDown(event) {
   if (!textBox) return;
   albumState.textTarget = textBox.type;
   albumState.selectedTextBoxId = textBoxId;
-  albumState.selectedItemId = null;
+  if (albumState.selectedItemId) {
+    albumState.selectedItemId = null;
+    scheduleComposeAlbum();
+  }
+  syncAlbumCanvasEditors();
+  if (event.target.closest('.album-inline-toolbar, .album-inline-font-size')) return;
+  if (event.target.isContentEditable && (event.detail > 1 || document.activeElement === event.target)) return;
+  event.preventDefault();
+  els.albumCanvas.focus({ preventScroll: true });
   albumState.canvasDrag = { type: 'text', textBoxId, pointerId: event.pointerId, lastX: point.x, lastY: point.y };
   els.albumCanvasEditor.setPointerCapture?.(event.pointerId);
 }
@@ -1527,7 +1561,16 @@ function handleAlbumKeyDown(event) {
     removeAlbumItem(albumState.selectedItemId);
     return;
   }
-  if (activeElement?.matches('input, select, textarea, [contenteditable="true"]')) return;
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.key === 'Enter' && activeElement === els.albumCanvas && albumState.selectedTextBoxId) {
+    const editor = els.albumCanvasEditor.querySelector('.is-selected .album-inline-content');
+    if (editor) {
+      event.preventDefault();
+      editor.focus();
+    }
+    return;
+  }
+  if (activeElement?.matches('input, select, textarea, [contenteditable="true"]') && !els.albumEditControl.contains(activeElement)) return;
   const directions = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   const direction = directions[event.key];
   if (!direction) return;
@@ -1539,8 +1582,7 @@ function handleAlbumKeyDown(event) {
     if (!position) return;
     position.x = clamp(position.x + direction[0] * distance, 0, A3_WIDTH - position.width);
     position.y = clamp(position.y + direction[1] * distance, 0, A3_HEIGHT - position.height);
-    const siblings = page.items.filter((entry) => entry.id !== item.id).map((entry) => getFreeformImagePosition(albumState.activePage, entry, page.items.indexOf(entry), page.items.length));
-    snapAlbumImagePosition(position, siblings);
+    els.albumCanvas.focus({ preventScroll: true });
     event.preventDefault();
     scheduleComposeAlbum();
     return;
@@ -1548,12 +1590,48 @@ function handleAlbumKeyDown(event) {
   if (albumState.selectedTextBoxId) {
     const textBox = getAlbumTextBox(albumState.selectedTextBoxId);
     if (!textBox) return;
-    textBox.x = clamp(textBox.x + direction[0] * distance, 20, A3_WIDTH - 120);
-    textBox.y = clamp(textBox.y + direction[1] * distance, 60, A3_HEIGHT - 30);
-    if (textBox.type === 'title' || textBox.type === 'copy') getAlbumTextPosition(albumState.activePage)[textBox.type] = { x: textBox.x, y: textBox.y };
+    moveAlbumTextBox(textBox, direction[0] * distance, direction[1] * distance);
     event.preventDefault();
-    scheduleComposeAlbum();
   }
+}
+
+function getAlbumTextBounds(wrapper) {
+  const stage = els.albumCanvasStage.getBoundingClientRect();
+  const rect = wrapper.getBoundingClientRect();
+  const scale = A3_WIDTH / stage.width;
+  return {
+    x: (rect.left - stage.left) * scale,
+    y: (rect.top - stage.top) * scale,
+    width: Math.ceil(rect.width * scale),
+    height: Math.ceil(rect.height * scale),
+  };
+}
+
+function findAlbumTextSpace(width, height, occupied) {
+  const maxX = Math.max(0, A3_WIDTH - width);
+  const maxY = Math.max(0, A3_HEIGHT - height);
+  const xs = new Set([0, maxX]);
+  const ys = new Set([0, maxY]);
+  for (const rect of occupied) {
+    xs.add(clamp(rect.x + rect.width, 0, maxX));
+    ys.add(clamp(rect.y + rect.height, 0, maxY));
+  }
+  // A free rectangle can slide left and up until it meets an edge.
+  let best = { x: 0, y: 0, overlap: Infinity };
+  const columns = [...xs].sort((a, b) => a - b);
+  for (const y of [...ys].sort((a, b) => a - b)) {
+    for (const x of columns) {
+      let overlap = 0;
+      for (const rect of occupied) {
+        const w = Math.min(x + width, rect.x + rect.width) - Math.max(x, rect.x);
+        const h = Math.min(y + height, rect.y + rect.height) - Math.max(y, rect.y);
+        if (w > 0 && h > 0) overlap += w * h;
+      }
+      if (!overlap) return { x, y };
+      if (overlap < best.overlap) best = { x, y, overlap };
+    }
+  }
+  return best;
 }
 
 function createAlbumTextBoxAt(x, y) {
@@ -1564,13 +1642,22 @@ function createAlbumTextBoxAt(x, y) {
   getAlbumTextBoxes(albumState.activePage).push(textBox);
   albumState.selectedTextBoxId = textBox.id;
   albumState.selectedItemId = null;
+  syncAlbumCanvasEditors();
+  const wrapper = els.albumCanvasEditor.querySelector(`[data-text-id="${textBox.id}"]`);
+  wrapper.classList.add('is-editing');
+  const { width, height } = getAlbumTextBounds(wrapper);
+  if (x === undefined) {
+    const occupied = [...albumState.hitRegions, getAlbumTextBounds(els.albumAddTextButton)];
+    for (const other of els.albumCanvasEditor.children) {
+      if (other !== wrapper && other.offsetWidth) occupied.push(getAlbumTextBounds(other));
+    }
+    const space = findAlbumTextSpace(width, height, occupied);
+    textBox.x = space.x;
+    textBox.y = space.y + height;
+  }
+  moveAlbumTextBox(textBox, 0, 0);
+  wrapper.querySelector('.album-inline-content').focus({ preventScroll: true });
   scheduleComposeAlbum();
-  requestAnimationFrame(() => {
-    const wrapper = els.albumCanvasEditor.querySelector(`[data-text-id="${textBox.id}"]`);
-    const editor = wrapper?.querySelector('.album-inline-content');
-    wrapper?.classList.add('is-editing');
-    editor?.focus();
-  });
 }
 
 function canvasToBlob(canvas) {
@@ -1647,10 +1734,12 @@ function downloadBlob(blob, fileName) {
 }
 
 async function downloadAlbum() {
+  if (albumState.exporting) return;
   const pages = getAlbumPages();
   if (!pages.length || pages.some((page) => page.items.some((item) => !item.image))) return;
   saveActiveAlbumCopy();
   const buttonLabel = els.albumDownloadButton.querySelector('span');
+  albumState.exporting = true;
   els.albumDownloadButton.disabled = true;
   buttonLabel.textContent = '生成中…';
 
@@ -1658,7 +1747,12 @@ async function downloadAlbum() {
     const entries = [];
     for (let index = 0; index < pages.length; index += 1) {
       const canvas = document.createElement('canvas');
-      renderAlbumPage(pages[index], index, canvas);
+      const page = pages[index];
+      const items = await Promise.all(page.items.map(async (item) => ({
+        ...item,
+        image: await readAlbumOriginal(item.file),
+      })));
+      renderAlbumPage({ ...page, items }, index, canvas);
       const blob = await canvasToBlob(canvas);
       if (!blob) throw new Error('PNG export failed');
       entries.push({ name: `miximage-page-${String(index + 1).padStart(2, '0')}.png`, data: new Uint8Array(await blob.arrayBuffer()) });
@@ -1670,9 +1764,12 @@ async function downloadAlbum() {
     } else {
       downloadBlob(createZip(entries), `miximage-album-${date}.zip`);
     }
+  } catch {
+    els.albumStatus.textContent = '导出失败，请检查原图后重试';
   } finally {
     buttonLabel.textContent = '导出全部';
-    els.albumDownloadButton.disabled = false;
+    albumState.exporting = false;
+    els.albumDownloadButton.disabled = !albumState.output;
   }
 }
 
@@ -1811,7 +1908,7 @@ els.albumCanvasEditor.addEventListener('keydown', (event) => {
   }
   const editor = event.target.closest('.album-inline-content');
   const wrapper = event.target.closest('.album-inline-text');
-  if (!editor || !wrapper || event.key !== 'Enter') return;
+  if (!editor || !wrapper || event.key !== 'Enter' || event.isComposing) return;
   event.preventDefault();
   if (event.altKey) {
     insertAlbumEditorLineBreak(editor);
@@ -1819,7 +1916,7 @@ els.albumCanvasEditor.addEventListener('keydown', (event) => {
     return;
   }
   wrapper.classList.remove('is-editing');
-  editor.blur();
+  els.albumCanvas.focus({ preventScroll: true });
 });
 els.albumCanvasEditor.addEventListener('focusout', (event) => {
   const editor = event.target.closest('.album-inline-content');
@@ -1827,7 +1924,7 @@ els.albumCanvasEditor.addEventListener('focusout', (event) => {
   if (editor && wrapper && !editor.textContent.trim()) wrapper.classList.remove('is-editing');
 });
 els.albumCanvas.addEventListener('dblclick', handleAlbumCanvasDoubleClick);
-els.albumAddTextButton.addEventListener('click', () => createAlbumTextBoxAt(A3_WIDTH * 0.28, A3_HEIGHT * 0.55));
+els.albumAddTextButton.addEventListener('click', () => createAlbumTextBoxAt());
 document.addEventListener('keydown', handleAlbumKeyDown);
 els.albumPreviousPage.addEventListener('click', () => setActiveAlbumPage(albumState.activePage - 1));
 els.albumNextPage.addEventListener('click', () => setActiveAlbumPage(albumState.activePage + 1));

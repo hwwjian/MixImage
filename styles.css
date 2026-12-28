@@ -229,7 +229,9 @@ h2 { margin: 0; color: var(--ink); font-family: 'Space Grotesk', sans-serif; fon
 .album-add-text-button:hover { background: #ffd96d; }
 .album-inline-text { position: absolute; min-width: 11%; max-width: 60%; padding: 6px 7px 7px; border: 1px dashed transparent; border-radius: 6px; pointer-events: auto; color: #222829; cursor: move; }
 .album-inline-text.is-empty:not(.is-editing) { display: none; }
-.album-inline-text:hover, .album-inline-text:focus-within { border-color: rgba(245,200,75,.9); background: rgba(0,0,0,.12); }
+.album-inline-text:hover, .album-inline-text:focus-within, .album-inline-text.is-selected { border-color: rgba(245,200,75,.9); background: rgba(0,0,0,.12); }
+.album-inline-text.is-selected { z-index: 2; }
+.album-inline-content:not(:focus) { cursor: move; }
 .album-inline-toolbar { position: absolute; top: -34px; left: 0; display: flex; align-items: center; gap: 3px; padding: 3px; border: 1px solid rgba(245,200,75,.8); border-radius: 6px; background: rgba(20,20,20,.92); opacity: 0; pointer-events: none; white-space: nowrap; }
 .album-inline-text:hover .album-inline-toolbar, .album-inline-text:focus-within .album-inline-toolbar { opacity: 1; pointer-events: auto; }
 .album-inline-font-family { width: 116px; height: 24px; padding: 0 4px; border: 1px solid rgba(255,255,255,.24); border-radius: 4px; color: #fff; background: #222; font-size: 11px; }
