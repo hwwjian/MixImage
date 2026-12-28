@@ -114,7 +114,7 @@
               <div id="albumQueue" class="album-queue" aria-live="polite"></div>
               <p id="albumStatus" class="album-status">等待添加照片</p>
 
-              <div class="copy-fields">
+              <div class="copy-fields direct-canvas-controls">
                 <label class="field-label" for="albumTitle">
                   <span>当前页标题</span>
                   <input id="albumTitle" type="text" maxlength="32" placeholder="例如：海边的夏天" />
@@ -142,7 +142,7 @@
                 </div>
               </div>
 
-              <div id="albumTextControl" class="album-text-control" hidden>
+              <div id="albumTextControl" class="album-text-control direct-canvas-controls" hidden>
                 <div class="album-text-heading">
                   <span class="control-label">文案样式</span>
                   <div class="segmented-control" role="group" aria-label="文案样式对象">
@@ -152,7 +152,14 @@
                 </div>
                 <div class="album-text-style-grid">
                   <label class="field-label" for="albumFontFamily">
-                    <span class="field-label-heading"><span>字体</span><button id="albumLoadSystemFonts" class="font-access-button" type="button">读取系统字体</button></span>
+                    <span class="field-label-heading">
+                      <span>字体</span>
+                      <span class="font-access-actions">
+                        <button id="albumImportFonts" class="font-access-button" type="button">导入字体</button>
+                        <button id="albumLoadSystemFonts" class="font-access-button" type="button">系统字体</button>
+                      </span>
+                    </span>
+                    <input id="albumFontFileInput" type="file" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" multiple hidden />
                     <select id="albumFontFamily" class="style-select">
                       <option value="'Microsoft YaHei', '微软雅黑', sans-serif">微软雅黑</option>
                       <option value="'SimSun', '宋体', serif">宋体</option>
@@ -228,6 +235,11 @@
                   <span>缩放 <output id="albumScaleValue">100%</output></span>
                   <input id="albumScaleRange" type="range" min="1" max="2.5" step="0.05" value="1" />
                 </label>
+                <label class="album-scale-control" for="albumRadiusRange">
+                  <span>圆角 <output id="albumRadiusValue">0 px</output></span>
+                  <input id="albumRadiusRange" type="range" min="0" max="180" step="1" value="0" />
+                </label>
+                <button id="albumBorderToggle" class="album-border-toggle" type="button" aria-pressed="false">显示边框</button>
                 <div class="album-rotate-actions" role="group" aria-label="旋转图片">
                   <button id="albumRotateLeft" type="button" aria-label="向左旋转">↶</button>
                   <button id="albumRotateRight" type="button" aria-label="向右旋转">↷</button>
@@ -238,7 +250,11 @@
                   <div class="album-placeholder" aria-hidden="true"><span></span><span></span><span></span></div>
                   <p>拖入照片开始排版</p>
                 </div>
-                <canvas id="albumCanvas" aria-label="A3 相册拼图预览"></canvas>
+                <div id="albumCanvasStage" class="album-canvas-stage">
+                  <canvas id="albumCanvas" tabindex="0" aria-label="A3 相册拼图预览" aria-keyshortcuts="Delete"></canvas>
+                  <button id="albumAddTextButton" class="album-add-text-button" type="button">＋文字</button>
+                  <div id="albumCanvasEditor" class="album-canvas-editor" aria-label="直接编辑画布文字"></div>
+                </div>
               </div>
             </div>
           </div>
