@@ -934,8 +934,17 @@ function getSelectedAlbumItem() {
 
 function updateAlbumSelectionControls() {
   const item = getSelectedAlbumItem();
-  els.albumEditControl.hidden = !item;
-  if (!item) return;
+  els.albumEditControl.disabled = !item;
+  if (!item) {
+    els.albumSelectionLabel.textContent = '未选择';
+    els.albumScaleRange.value = '1';
+    els.albumScaleValue.textContent = '100%';
+    els.albumRadiusRange.value = '0';
+    els.albumRadiusValue.textContent = '0 px';
+    els.albumBorderToggle.setAttribute('aria-pressed', 'false');
+    els.albumBorderToggle.textContent = '显示边框';
+    return;
+  }
   const page = getActiveAlbumPage();
   const itemIndex = page.items.findIndex((entry) => entry.id === item.id);
   els.albumSelectionLabel.textContent = itemIndex === 0 ? '主图' : `图 ${itemIndex + 1}`;
