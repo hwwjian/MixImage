@@ -655,7 +655,12 @@ function syncAlbumCanvasEditors() {
       italicButton.type = 'button';
       italicButton.textContent = 'I';
       italicButton.setAttribute('aria-label', '斜体');
-      toolbar.append(fontSelect, importFontButton, systemFontButton, colorInput, boldButton, italicButton);
+      const deleteButton = document.createElement('button');
+      deleteButton.className = 'album-inline-delete';
+      deleteButton.type = 'button';
+      deleteButton.textContent = '删除';
+      deleteButton.setAttribute('aria-label', '删除文字框');
+      toolbar.append(fontSelect, importFontButton, systemFontButton, colorInput, boldButton, italicButton, deleteButton);
       const sizeInput = document.createElement('input');
       sizeInput.className = 'album-inline-font-size';
       sizeInput.type = 'number';
@@ -1897,7 +1902,10 @@ function handleAlbumTextPointerDown(event) {
     return;
   }
   if (event.target.closest('.album-inline-toolbar, .album-inline-font-size')) return;
-  if (event.target.isContentEditable && (event.detail > 1 || document.activeElement === event.target)) return;
+  if (event.target.isContentEditable) {
+    wrapper.classList.add('is-editing');
+    return;
+  }
   event.preventDefault();
   els.albumCanvas.focus({ preventScroll: true });
   albumState.canvasDrag = { type: 'text', textBoxId, pointerId: event.pointerId, lastX: point.x, lastY: point.y };
@@ -1912,6 +1920,17 @@ function updateInlineAlbumText(textBoxId, value) {
   if (textBox.type === 'title') els.albumTitle.value = value;
   if (textBox.type === 'copy') els.albumCopy.value = value;
   scheduleComposeAlbum();
+}
+
+function removeAlbumTextBox(id) {
+  const boxes = getAlbumTextBoxes(albumState.activePage);
+  const index = boxes.findIndex((box) => box.id === id);
+  if (index < 0) return;
+  boxes.splice(index, 1);
+  syncLegacyAlbumCopy();
+  albumState.selectedTextBoxIds = albumState.selectedTextBoxIds.filter((boxId) => boxId !== id);
+  if (albumState.selectedTextBoxId === id) albumState.selectedTextBoxId = albumState.selectedTextBoxIds[0] || null;
+  composeAlbum();
 }
 
 function updateInlineAlbumFontSize(textBoxId, value) {
@@ -1958,6 +1977,11 @@ function handleAlbumKeyDown(event) {
     albumState.canvasDrag = null;
     els.albumCanvas.focus({ preventScroll: true });
     removeAlbumItem(albumState.selectedItemId);
+    return;
+  }
+  if (event.key === 'Delete' && albumState.selectedTextBoxId && !activeElement?.matches('input, select, textarea, [contenteditable="true"]')) {
+    event.preventDefault();
+    removeAlbumTextBox(albumState.selectedTextBoxId);
     return;
   }
   if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -2320,6 +2344,7 @@ els.albumCanvasEditor.addEventListener('click', (event) => {
     const textBox = getAlbumTextBox(wrapper.dataset.textId);
     updateInlineAlbumStyle(wrapper.dataset.textId, 'fontStyle', textBox?.fontStyle === 'italic' ? 'normal' : 'italic');
   }
+  if (event.target.closest('.album-inline-delete')) removeAlbumTextBox(wrapper.dataset.textId);
 });
 els.albumCanvasEditor.addEventListener('keydown', (event) => {
   if (event.target.matches('.album-inline-font-size') && event.key === 'Enter') {

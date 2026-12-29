@@ -250,6 +250,7 @@ h2 { margin: 0; color: var(--ink); font-family: 'Space Grotesk', sans-serif; fon
 .album-inline-bold, .album-inline-italic { width: 24px; height: 24px; padding: 0; border: 1px solid rgba(255,255,255,.24); border-radius: 4px; color: #fff; background: transparent; font-size: 14px; font-weight: 800; }
 .album-inline-italic { font-style: italic; }
 .album-inline-bold.is-active, .album-inline-italic.is-active { color: #111; border-color: var(--accent); background: var(--accent); }
+.album-inline-delete { height: 24px; padding: 0 5px; border: 1px solid rgba(255,120,120,.6); border-radius: 4px; color: #ffb5b5; background: transparent; font-size: 10px; }
 .album-inline-content { min-height: 1.35em; outline: none; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.18; cursor: text; }
 .album-inline-content:empty::before { content: attr(data-placeholder); color: rgba(255,255,255,.72); font-weight: 600; pointer-events: none; }
 .album-text-resize-handle { position: absolute; right: -5px; bottom: -5px; width: 14px; height: 14px; border-right: 3px solid var(--accent); border-bottom: 3px solid var(--accent); opacity: 0; cursor: nwse-resize; pointer-events: none; }
