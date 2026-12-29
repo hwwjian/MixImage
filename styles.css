@@ -182,6 +182,10 @@ h2 { margin: 0; color: var(--ink); font-family: 'Space Grotesk', sans-serif; fon
 .album-background-picker { flex: 0 0 auto; }
 .album-background-picker input:disabled { cursor: not-allowed; }
 .album-background-picker:has(input:disabled) { cursor: not-allowed; opacity: .55; }
+.album-style-control { display: grid; gap: 10px; margin-top: 15px; padding-top: 15px; border-top: 1px solid var(--line); }
+.album-style-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.album-style-options button { min-height: 38px; padding: 5px 8px; border: 1px solid var(--line-dark); border-radius: 8px; color: var(--muted-dark); background: rgba(255,255,255,.06); font-size: 13px; font-weight: 700; }
+.album-style-options button:hover, .album-style-options button.is-active { border-color: var(--accent); color: #111; background: var(--accent); }
 .album-text-control { display: grid; gap: 12px; margin-top: 15px; padding-top: 15px; border-top: 1px solid var(--line); }
 .album-text-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .album-text-heading .segmented-control { flex: 0 0 auto; }
@@ -207,6 +211,9 @@ h2 { margin: 0; color: var(--ink); font-family: 'Space Grotesk', sans-serif; fon
 .album-scale-control input { width: 100%; accent-color: var(--accent); }
 .album-border-toggle { width: 100%; height: 32px; border: 1px solid var(--line-dark); border-radius: 7px; color: var(--muted-dark); background: rgba(255,255,255,.08); font-size: 13px; font-weight: 700; }
 .album-border-toggle[aria-pressed="true"] { border-color: var(--accent); color: #111; background: var(--accent); }
+.album-layer-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.album-layer-actions button { min-height: 30px; padding: 0 4px; border: 1px solid var(--line-dark); border-radius: 6px; color: var(--muted-dark); background: rgba(255,255,255,.08); font-size: 12px; font-weight: 700; }
+.album-layer-actions button:hover { border-color: var(--accent); color: #111; background: var(--accent); }
 .album-rotate-actions { display: flex; gap: 7px; }
 .album-rotate-actions button { width: 32px; height: 28px; padding: 0; border: 1px solid var(--line-dark); border-radius: 6px; color: var(--muted-dark); background: rgba(255,255,255,.08); font-size: 18px; line-height: 1; }
 .album-rotate-actions button:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
@@ -230,7 +237,7 @@ h2 { margin: 0; color: var(--ink); font-family: 'Space Grotesk', sans-serif; fon
 .album-add-text-button { position: absolute; top: 12px; right: 12px; z-index: 3; display: none; height: 34px; padding: 0 12px; border: 1px solid rgba(245,200,75,.85); border-radius: 8px; color: #111; background: var(--accent); font-size: 14px; font-weight: 800; cursor: pointer; }
 .album-preview-frame.has-result .album-add-text-button { display: block; }
 .album-add-text-button:hover { background: #ffd96d; }
-.album-inline-text { position: absolute; min-width: 11%; max-width: 60%; padding: 6px 7px 7px; border: 1px dashed transparent; border-radius: 6px; pointer-events: auto; color: #222829; cursor: move; }
+.album-inline-text { position: absolute; min-width: 18%; max-width: 72%; padding: 6px 7px 7px; border: 1px dashed transparent; border-radius: 6px; pointer-events: auto; color: #222829; cursor: move; }
 .album-inline-text.is-empty:not(.is-editing) { display: none; }
 .album-inline-text:hover, .album-inline-text:focus-within, .album-inline-text.is-selected { border-color: rgba(245,200,75,.9); background: rgba(0,0,0,.12); }
 .album-inline-text.is-selected { z-index: 2; }
@@ -245,6 +252,8 @@ h2 { margin: 0; color: var(--ink); font-family: 'Space Grotesk', sans-serif; fon
 .album-inline-bold.is-active, .album-inline-italic.is-active { color: #111; border-color: var(--accent); background: var(--accent); }
 .album-inline-content { min-height: 1.35em; outline: none; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.18; cursor: text; }
 .album-inline-content:empty::before { content: attr(data-placeholder); color: rgba(255,255,255,.72); font-weight: 600; pointer-events: none; }
+.album-text-resize-handle { position: absolute; right: -5px; bottom: -5px; width: 14px; height: 14px; border-right: 3px solid var(--accent); border-bottom: 3px solid var(--accent); opacity: 0; cursor: nwse-resize; pointer-events: none; }
+.album-inline-text:hover .album-text-resize-handle, .album-inline-text.is-selected .album-text-resize-handle { opacity: 1; pointer-events: auto; }
 .album-inline-font-size { position: absolute; top: -28px; right: 0; width: 58px; height: 24px; padding: 0 5px; border: 1px solid rgba(245,200,75,.8); border-radius: 5px; color: #fff; background: rgba(20,20,20,.9); font: 600 12px 'DM Mono', monospace; opacity: 0; pointer-events: none; }
 .album-inline-text:hover .album-inline-font-size, .album-inline-text:focus-within .album-inline-font-size { opacity: 1; pointer-events: auto; }
 .album-placeholder { width: 112px; aspect-ratio: 1.414 / 1; display: grid; grid-template-columns: 1.55fr 1fr; grid-template-rows: 1fr 1fr; gap: 4px; margin: 0 auto; padding: 7px; border: 1px solid #d6d6d6; border-radius: 5px; background: rgba(255,255,255,.78); }

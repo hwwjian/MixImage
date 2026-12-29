@@ -142,6 +142,18 @@
                 </div>
               </div>
 
+              <div class="album-style-control" aria-label="拼图风格">
+                <div class="album-background-heading"><span class="control-label">拼图风格</span><strong>选择版式</strong></div>
+                <div id="albumStyleOptions" class="album-style-options">
+                  <button type="button" data-album-style="korean">韩式简约</button>
+                  <button type="button" data-album-style="chinese">中式喜嫁</button>
+                  <button type="button" data-album-style="forest">森系户外</button>
+                  <button type="button" data-album-style="film">复古胶片</button>
+                  <button type="button" data-album-style="portrait">光影肖像</button>
+                  <button type="button" data-album-style="fresh">文艺清新</button>
+                </div>
+              </div>
+
               <div id="albumTextControl" class="album-text-control direct-canvas-controls" hidden>
                 <div class="album-text-heading">
                   <span class="control-label">文案样式</span>
@@ -208,6 +220,12 @@
                   <input id="albumRadiusRange" type="range" min="0" max="180" step="1" value="0" />
                 </label>
                 <button id="albumBorderToggle" class="album-border-toggle" type="button" aria-pressed="false">显示边框</button>
+                <div class="album-layer-actions" role="group" aria-label="图片层级">
+                  <button id="albumLayerBack" type="button" aria-label="置底">置底</button>
+                  <button id="albumLayerDown" type="button" aria-label="下移一层">下移</button>
+                  <button id="albumLayerUp" type="button" aria-label="上移一层">上移</button>
+                  <button id="albumLayerFront" type="button" aria-label="置顶">置顶</button>
+                </div>
                 <div class="album-rotate-actions" role="group" aria-label="旋转图片">
                   <button id="albumRotateLeft" type="button" aria-label="向左旋转">↶</button>
                   <button id="albumRotateRight" type="button" aria-label="向右旋转">↷</button>
