@@ -784,15 +784,11 @@ function getFreeformImagePosition(pageIndex, item, itemIndex, itemCount) {
     const row = Math.floor(itemIndex / columns);
     const cellX = margin + column * (cellWidth + gap);
     const cellY = 120 + row * (cellHeight + gap);
-    const imageRatio = item.width && item.height ? item.width / item.height : cellWidth / cellHeight;
-    const cellRatio = cellWidth / cellHeight;
-    const width = imageRatio >= cellRatio ? cellWidth : cellHeight * imageRatio;
-    const height = imageRatio >= cellRatio ? cellWidth / imageRatio : cellHeight;
     albumState.imagePositions[pageIndex][item.id] = {
-      x: cellX + (cellWidth - width) / 2,
-      y: cellY + (cellHeight - height) / 2,
-      width,
-      height,
+      x: cellX,
+      y: cellY,
+      width: cellWidth,
+      height: cellHeight,
     };
   }
   return albumState.imagePositions[pageIndex][item.id];
